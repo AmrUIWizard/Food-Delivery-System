@@ -253,50 +253,46 @@ Authentication ensures that users can securely access the system, while authoriz
 
 ### 4.1 Place Order – Flow Chart
 
-```
-[Start]
-   |
-   v
-[User clicks Checkout]
-   |
-   v
-[Validate Cart]
-   |-- invalid --> [Show Error] --> [End]
-   |
-   v
-[Calculate Total Price]
-   |
-   v
-[Initiate Payment]
-   |-- failed --> [Payment Failed] --> [End]
-   |
-   v
-[Create Order]
-   |
-   v
-[Send Order to Delivery Service]
-   |
-   v
-[Confirm Order]
-   |
-   v
-[Clear Cart]
-   |
-   v
-[End]
+```mermaid
+flowchart TD
+A[Start] --> B[User clicks Checkout]
+B --> C[Validate Cart]
+
+C -->|Invalid| D[Show Error]
+D --> Z[End]
+
+C -->|Valid| E[Calculate Total Price]
+E --> F[Initiate Payment]
+
+F -->|Failed| G[Payment Failed]
+G --> Z
+
+F -->|Success| H[Create Order]
+H --> I[Send Order to Delivery Service]
+I --> J[Confirm Order]
+J --> K[Clear Cart]
+K --> Z[End]
 ```
 
 ### 4.2 Place Order – Sequence Diagram
 
-```
-Customer -> Cart Service : Checkout
-Cart Service -> Cart Service : Validate cart items
-Cart Service -> Order Service : Create order request
-Order Service -> Payment Gateway : Process payment
-Payment Gateway --> Order Service : Payment confirmation
-Order Service -> Delivery Service : Create delivery request
-Delivery Service --> Order Service : Delivery accepted
-Order Service --> Customer : Order confirmation
+```mermaid
+sequenceDiagram
+    participant Customer
+    participant CartService as Cart Service
+    participant OrderService as Order Service
+    participant PaymentGateway as Payment Gateway
+    participant DeliveryService as Delivery Service
+
+    Customer ->> CartService: Checkout
+    CartService ->> CartService: Validate cart items
+    CartService ->> OrderService: Create order request
+    OrderService ->> PaymentGateway: Process payment
+    PaymentGateway -->> OrderService: Payment confirmation
+    OrderService ->> DeliveryService: Create delivery request
+    DeliveryService -->> OrderService: Delivery accepted
+    OrderService -->> Customer: Order confirmation
+
 ```
 
 ### 4.3 Place Order – Pseudocode
@@ -329,16 +325,22 @@ function placeOrder(customerId):
 
 ### 4.4 Place Order – Entity Relationships
 
-```
-Customer (1) -------- (N) Order
-Customer (1) -------- (1) Cart
-Cart (1) ------------ (N) CartItem
-Order (1) ----------- (N) OrderItem
-Order (1) ----------- (1) Payment
-Order (1) ----------- (1) Delivery
-Restaurant (1) ------ (N) Order
-MenuItem (1) -------- (N) CartItem
-MenuItem (1) -------- (N) OrderItem
+```mermaid
+erDiagram
+    CUSTOMER ||--|| CART : has
+    CUSTOMER ||--o{ ORDER : places
+
+    CART ||--o{ CART_ITEM : contains
+    MENU_ITEM ||--o{ CART_ITEM : added_to
+
+    ORDER ||--o{ ORDER_ITEM : includes
+    MENU_ITEM ||--o{ ORDER_ITEM : ordered_as
+
+    ORDER ||--|| PAYMENT : paid_by
+    ORDER ||--|| DELIVERY : shipped_via
+
+    RESTAURANT ||--o{ ORDER : receives
+
 ```
 
 **Entity Relationship Notes:**
@@ -355,49 +357,53 @@ This section describes the **User Registration** process, including control flow
 
 ### 5.1 User Registration – Flow Chart
 
-```
-[Start]
-   |
-   v
-[User submits registration form]
-   |
-   v
-[Validate input data]
-   |-- invalid --> [Show validation error] --> [End]
-   |
-   v
-[Check email uniqueness]
-   |-- exists --> [Email already registered] --> [End]
-   |
-   v
-[Hash password]
-   |
-   v
-[Create user account]
-   |
-   v
-[Persist user data]
-   |
-   v
-[Registration successful]
-   |
-   v
-[End]
+```mermaid
+flowchart TD
+    A[Start] --> B[User submits registration form]
+    B --> C[Validate input data]
+
+    C -->|Invalid| D[Show validation error]
+    D --> Z[End]
+
+    C -->|Valid| E[Check email uniqueness]
+
+    E -->|Exists| F[Email already registered]
+    F --> Z
+
+    E -->|Unique| G[Hash password]
+    G --> H[Create user account]
+    H --> I[Persist user data]
+    I --> J[Registration successful]
+    J --> Z[End]
+
 ```
 
 ### 5.2 User Registration – Sequence Diagram
 
-```
-User -> Registration Controller : Submit registration data
-Registration Controller -> Validation Service : Validate input
-Validation Service --> Registration Controller : Validation result
-Registration Controller -> User Service : Create user
-User Service -> User Repository : Check email exists
-User Repository --> User Service : Email availability
-User Service -> Password Encoder : Hash password
-User Service -> User Repository : Save user
-User Service --> Registration Controller : User created
-Registration Controller --> User : Registration success response
+```mermaid
+sequenceDiagram
+    participant User
+    participant RegistrationController as Registration Controller
+    participant ValidationService as Validation Service
+    participant UserService as User Service
+    participant UserRepository as User Repository
+    participant PasswordEncoder as Password Encoder
+
+    User ->> RegistrationController: Submit registration data
+    RegistrationController ->> ValidationService: Validate input
+    ValidationService -->> RegistrationController: Validation result
+
+    RegistrationController ->> UserService: Create user
+    UserService ->> UserRepository: Check email exists
+    UserRepository -->> UserService: Email availability
+
+    UserService ->> PasswordEncoder: Hash password
+    UserService ->> UserRepository: Save user
+    UserRepository -->> UserService: User persisted
+
+    UserService -->> RegistrationController: User created
+    RegistrationController -->> User: Registration success response
+
 ```
 
 ### 5.3 User Registration – Pseudocode
@@ -426,21 +432,44 @@ function registerUser(request):
 
 ### 5.4 User Registration – Entity Relationship Diagram
 
-```
-User
-----
-id (UUID)
-name
-email (unique)
-passwordHash
-role
-status
-createdAt
-updatedAt
+```mermaid
+erDiagram
+    USER {
+        UUID id
+        string name
+        string email
+        string passwordHash
+        string role
+        string status
+        datetime createdAt
+        datetime updatedAt
+    }
 
-User (1) -------- (N) Order
-User (1) -------- (1) Cart
-User (1) -------- (N) Address
+    ORDER {
+        UUID id
+        datetime createdAt
+        string status
+        decimal totalAmount
+    }
+
+    CART {
+        UUID id
+        datetime createdAt
+        datetime updatedAt
+    }
+
+    ADDRESS {
+        UUID id
+        string street
+        string city
+        string country
+        string postalCode
+    }
+
+    USER ||--o{ ORDER : places
+    USER ||--|| CART : owns
+    USER ||--o{ ADDRESS : has
+
 ```
 
 **Entity Relationship Notes:**
